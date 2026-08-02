@@ -1,0 +1,17 @@
+{
+  "name": "chipchip",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @chipchip/frontend",
+    "dev:signaling": "npm run dev -w @chipchip/signaling-server",
+    "build": "npm run build -w @chipchip/frontend",
+    "test": "npm run test -w @chipchip/engine"
+  }
+}
