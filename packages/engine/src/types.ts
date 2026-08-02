@@ -1,0 +1,73 @@
+export type PeerId = string;
+
+/**
+ * Ogni evento porta un Lamport clock e l'id del peer che l'ha generato:
+ * l'ordine totale deterministico tra i peer è (lamport, peerId).
+ * Vedi ARCHITECTURE.md — "Ordinamento".
+ */
+export interface EventMeta {
+  id: string;
+  peerId: PeerId;
+  lamport: number;
+}
+
+export type EventInput =
+  | { type: "player-joined"; playerId: PeerId; name: string; startingStack: number }
+  | { type: "player-left"; playerId: PeerId }
+  | {
+      type: "hand-started";
+      dealerId: PeerId;
+      /** ordine di turno per la mano, order[0] è il primo a parlare */
+      order: PeerId[];
+    }
+  | {
+      type: "bet-placed";
+      playerId: PeerId;
+      kind: "check" | "call" | "raise";
+      amount: number;
+    }
+  | { type: "player-folded"; playerId: PeerId }
+  | { type: "hand-won"; playerId: PeerId; amount: number };
+
+export type GameEvent = EventMeta & EventInput;
+
+export interface Player {
+  id: PeerId;
+  name: string;
+  stack: number;
+  folded: boolean;
+}
+
+export type GamePhase = "lobby" | "hand-in-progress";
+
+export interface HandHistoryEntry {
+  playerId: PeerId;
+  type: "check" | "call" | "raise" | "fold";
+  amount?: number;
+}
+
+export interface GameState {
+  phase: GamePhase;
+  players: Player[];
+  order: PeerId[];
+  dealerId: PeerId | null;
+  turnPlayerId: PeerId | null;
+  pot: number;
+  currentBet: number;
+  history: HandHistoryEntry[];
+}
+
+export const STARTING_STACK = 800;
+
+export function createInitialState(): GameState {
+  return {
+    phase: "lobby",
+    players: [],
+    order: [],
+    dealerId: null,
+    turnPlayerId: null,
+    pot: 0,
+    currentBet: 0,
+    history: [],
+  };
+}
