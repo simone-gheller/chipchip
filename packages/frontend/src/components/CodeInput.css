@@ -1,0 +1,24 @@
+.code-input {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: center;
+}
+
+.code-input__cell {
+  width: 44px;
+  height: 56px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-alt);
+  color: var(--color-text);
+  text-align: center;
+  font-size: 1.5rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  caret-color: var(--color-accent);
+}
+
+.code-input__cell:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
