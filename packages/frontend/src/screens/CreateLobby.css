@@ -1,0 +1,30 @@
+.create-lobby__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.create-lobby__qr-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.create-lobby__qr-card img {
+  width: 180px;
+  height: 180px;
+  border-radius: var(--radius-sm);
+  background: #fff;
+  padding: var(--space-2);
+}
+
+.create-lobby__code {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+}
+
+.create-lobby__spacer {
+  flex: 1;
+}
