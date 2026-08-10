@@ -164,13 +164,32 @@ describe("applyEvent — player-folded", () => {
     );
     expect(afterFold.players.find((p) => p.id === "p2")?.folded).toBe(true);
     expect(afterFold.turnPlayerId).toBe("p3");
+  });
 
-    const afterNextFold = applyEvent(
-      afterFold,
+  it("auto-resolves the hand when a fold leaves only one active player, paying them the pot", () => {
+    const afterRaise = applyEvent(
+      handInProgress(),
+      event({ type: "bet-placed", playerId: "p2", kind: "raise", amount: 40 }),
+    );
+    // turno di p3
+    const afterP3Fold = applyEvent(
+      afterRaise,
       event({ type: "player-folded", playerId: "p3" }),
     );
-    // p2 è folded, quindi si torna a p1 saltandolo
-    expect(afterNextFold.turnPlayerId).toBe("p1");
+    // turno di p1: restano attivi solo p1 e p2, il fold di p3 non chiude ancora la mano
+    expect(afterP3Fold.phase).toBe("hand-in-progress");
+
+    // turno di p1: fold, resta attivo solo p2 -> vittoria automatica, nessuno showdown
+    const afterP1Fold = applyEvent(
+      afterP3Fold,
+      event({ type: "player-folded", playerId: "p1" }),
+    );
+    expect(afterP1Fold.phase).toBe("lobby");
+    expect(afterP1Fold.pot).toBe(0);
+    expect(afterP1Fold.turnPlayerId).toBeNull();
+    expect(afterP1Fold.players.find((p) => p.id === "p2")?.stack).toBe(
+      STARTING_STACK - 40 + 40,
+    );
   });
 
   it("is a no-op for a player who already folded", () => {

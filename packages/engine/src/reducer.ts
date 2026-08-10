@@ -150,6 +150,25 @@ function applyBetPlaced(
   };
 }
 
+/**
+ * Chiude la mano: il pot va a `winnerId`, si torna in fase lobby pronti per
+ * la prossima mano. Condivisa tra la vittoria per fold-out (calcolabile,
+ * nessuno showdown da dichiarare) e la dichiarazione manuale di vittoria.
+ */
+function endHand(state: GameState, winnerId: PeerId, amount: number): GameState {
+  return {
+    ...state,
+    phase: "lobby",
+    players: state.players.map((p) =>
+      p.id === winnerId ? { ...p, stack: p.stack + amount, folded: false } : { ...p, folded: false },
+    ),
+    pot: 0,
+    currentBet: 0,
+    turnPlayerId: null,
+    history: [],
+  };
+}
+
 function applyPlayerFolded(
   state: GameState,
   event: GameEvent & { type: "player-folded" },
@@ -165,12 +184,19 @@ function applyPlayerFolded(
     players: state.players.map((p) =>
       p.id === event.playerId ? { ...p, folded: true } : p,
     ),
+    history: [...state.history, { playerId: event.playerId, type: "fold" }],
   };
+
+  // Restano tutti foldati tranne uno: chi resta vince il pot senza bisogno
+  // di uno showdown dichiarato — vincitore e importo sono già determinati.
+  const stillActive = stateAfterFold.players.filter((p) => !p.folded);
+  if (stillActive.length === 1) {
+    return endHand(stateAfterFold, stillActive[0].id, stateAfterFold.pot);
+  }
 
   return {
     ...stateAfterFold,
     turnPlayerId: nextTurnAfter(stateAfterFold, event.playerId),
-    history: [...state.history, { playerId: event.playerId, type: "fold" }],
   };
 }
 
@@ -180,21 +206,7 @@ function applyHandWon(
 ): GameState {
   if (state.phase !== "hand-in-progress") return state;
   if (event.amount < 0) return state;
+  if (!findPlayer(state, event.playerId)) return state;
 
-  const player = findPlayer(state, event.playerId);
-  if (!player) return state;
-
-  return {
-    ...state,
-    phase: "lobby",
-    players: state.players.map((p) =>
-      p.id === event.playerId
-        ? { ...p, stack: p.stack + event.amount, folded: false }
-        : { ...p, folded: false },
-    ),
-    pot: 0,
-    currentBet: 0,
-    turnPlayerId: null,
-    history: [],
-  };
+  return endHand(state, event.playerId, event.amount);
 }
