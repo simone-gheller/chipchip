@@ -17,7 +17,7 @@ describe("applyEvent — player-joined", () => {
   it("adds a new player with the starting stack", () => {
     const state = applyEvent(createInitialState(), join("p1", "Tu"));
     expect(state.players).toEqual([
-      { id: "p1", name: "Tu", stack: STARTING_STACK, folded: false },
+      { id: "p1", name: "Tu", stack: STARTING_STACK, folded: false, committed: 0 },
     ]);
     expect(state.order).toEqual(["p1"]);
   });
@@ -83,6 +83,39 @@ describe("applyEvent — hand-started", () => {
     );
     expect(started).toEqual(lobby);
   });
+
+  it("derives small/big blind as the two seats after the dealer (3+ players)", () => {
+    const lobby = tableWithThreePlayers();
+    const started = applyEvent(
+      lobby,
+      event({ type: "hand-started", dealerId: "p1", order: ["p2", "p3", "p1"] }),
+    );
+    expect(started.smallBlindId).toBe("p2");
+    expect(started.bigBlindId).toBe("p3");
+  });
+
+  it("derives blinds relative to the dealer's seat, not order[0]", () => {
+    const lobby = tableWithThreePlayers();
+    const started = applyEvent(
+      lobby,
+      event({ type: "hand-started", dealerId: "p3", order: ["p1", "p2", "p3"] }),
+    );
+    // il dealer (p3) è in fondo all'ordine: i bui sono p1 e p2, non order[0]/[1]
+    expect(started.smallBlindId).toBe("p1");
+    expect(started.bigBlindId).toBe("p2");
+  });
+
+  it("heads-up: the dealer is also the small blind", () => {
+    let state = createInitialState();
+    state = applyEvent(state, join("p1", "Tu"));
+    state = applyEvent(state, join("p2", "Marco"));
+    const started = applyEvent(
+      state,
+      event({ type: "hand-started", dealerId: "p1", order: ["p1", "p2"] }),
+    );
+    expect(started.smallBlindId).toBe("p1");
+    expect(started.bigBlindId).toBe("p2");
+  });
 });
 
 function handInProgress(): GameState {
@@ -139,6 +172,30 @@ describe("applyEvent — bet-placed", () => {
     expect(rejected).toEqual(state);
   });
 
+  it("allows a check once the player already matched the current bet in an earlier move", () => {
+    const afterOpen = applyEvent(
+      handInProgress(),
+      event({ type: "bet-placed", playerId: "p2", kind: "raise", amount: 40 }),
+    );
+    const afterCall = applyEvent(
+      afterOpen,
+      event({ type: "bet-placed", playerId: "p3", kind: "call", amount: 40 }),
+    );
+    const afterP1Call = applyEvent(
+      afterCall,
+      event({ type: "bet-placed", playerId: "p1", kind: "call", amount: 40 }),
+    );
+    // il giro torna a p2, che ha già messo 40 = currentBet: può fare check
+    const afterCheck = applyEvent(
+      afterP1Call,
+      event({ type: "bet-placed", playerId: "p2", kind: "check", amount: 0 }),
+    );
+    expect(afterCheck.players.find((p) => p.id === "p2")?.stack).toBe(
+      STARTING_STACK - 40,
+    );
+    expect(afterCheck.pot).toBe(120);
+  });
+
   it("a call matches the current bet", () => {
     const afterRaise = applyEvent(
       handInProgress(),
@@ -153,6 +210,56 @@ describe("applyEvent — bet-placed", () => {
       STARTING_STACK - 40,
     );
     expect(afterCall.turnPlayerId).toBe("p1");
+  });
+
+  it("charges only the difference owed when a player who already bet faces a raise", () => {
+    // Regressione: apre p2 a 400, p3 rilancia a 500, p2 deve pagare solo
+    // 100 in più (non di nuovo l'intero importo).
+    const afterOpen = applyEvent(
+      handInProgress(),
+      event({ type: "bet-placed", playerId: "p2", kind: "raise", amount: 400 }),
+    );
+    const afterReraise = applyEvent(
+      afterOpen,
+      event({ type: "bet-placed", playerId: "p3", kind: "raise", amount: 500 }),
+    );
+    const afterP1Folds = applyEvent(
+      afterReraise,
+      event({ type: "player-folded", playerId: "p1" }),
+    );
+    const afterP2Calls = applyEvent(
+      afterP1Folds,
+      event({ type: "bet-placed", playerId: "p2", kind: "call", amount: 500 }),
+    );
+    expect(afterP2Calls.players.find((p) => p.id === "p2")?.stack).toBe(
+      STARTING_STACK - 500,
+    );
+    expect(afterP2Calls.pot).toBe(1000);
+    expect(afterP2Calls.currentBet).toBe(500);
+  });
+
+  it("a raise from a player who already contributed charges only the top-up amount", () => {
+    const afterOpen = applyEvent(
+      handInProgress(),
+      event({ type: "bet-placed", playerId: "p2", kind: "raise", amount: 100 }),
+    );
+    const afterP3Raise = applyEvent(
+      afterOpen,
+      event({ type: "bet-placed", playerId: "p3", kind: "raise", amount: 300 }),
+    );
+    const afterP1Folds = applyEvent(
+      afterP3Raise,
+      event({ type: "player-folded", playerId: "p1" }),
+    );
+    // p2 aveva già messo 100, rilancia a 500: paga solo 400 in più.
+    const afterP2Reraise = applyEvent(
+      afterP1Folds,
+      event({ type: "bet-placed", playerId: "p2", kind: "raise", amount: 500 }),
+    );
+    expect(afterP2Reraise.players.find((p) => p.id === "p2")?.stack).toBe(
+      STARTING_STACK - 500,
+    );
+    expect(afterP2Reraise.currentBet).toBe(500);
   });
 });
 

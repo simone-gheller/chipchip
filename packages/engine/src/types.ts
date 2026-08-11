@@ -36,6 +36,8 @@ export interface Player {
   name: string;
   stack: number;
   folded: boolean;
+  /** Quanto ha già messo nel pot in questa mano — serve a calcolare il call come differenza, non come importo assoluto. */
+  committed: number;
 }
 
 export type GamePhase = "lobby" | "hand-in-progress";
@@ -51,6 +53,8 @@ export interface GameState {
   players: Player[];
   order: PeerId[];
   dealerId: PeerId | null;
+  smallBlindId: PeerId | null;
+  bigBlindId: PeerId | null;
   turnPlayerId: PeerId | null;
   pot: number;
   currentBet: number;
@@ -65,6 +69,8 @@ export function createInitialState(): GameState {
     players: [],
     order: [],
     dealerId: null,
+    smallBlindId: null,
+    bigBlindId: null,
     turnPlayerId: null,
     pot: 0,
     currentBet: 0,

@@ -1,0 +1,87 @@
+.hand-history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.hand-history__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: var(--space-3) 0;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-size: 1.1rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.hand-history__chevron {
+  color: var(--color-text-muted);
+  transition: transform 150ms ease;
+}
+
+.hand-history__chevron--open {
+  transform: rotate(180deg);
+}
+
+.hand-history__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.hand-history__empty {
+  padding: var(--space-3) 0;
+}
+
+.hand-history__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-alt);
+  font-size: 0.85rem;
+}
+
+.hand-history__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-weight: 800;
+  flex-shrink: 0;
+  background: var(--color-border);
+}
+
+.hand-history__row--fold .hand-history__icon {
+  color: var(--color-danger);
+}
+
+.hand-history__row--raise .hand-history__icon {
+  color: var(--color-accent);
+}
+
+.hand-history__row--call .hand-history__icon,
+.hand-history__row--check .hand-history__icon {
+  color: var(--color-info);
+}
+
+.hand-history__name {
+  font-weight: 700;
+}
+
+.hand-history__action {
+  flex: 1;
+}
+
+.hand-history__amount {
+  font-weight: 800;
+  color: var(--color-accent);
+}

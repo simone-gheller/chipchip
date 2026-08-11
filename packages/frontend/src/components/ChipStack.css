@@ -1,0 +1,60 @@
+.chip-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.chip-stack__towers {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  min-height: 12px;
+}
+
+.chip-stack--lg .chip-stack__towers {
+  gap: 10px;
+  min-height: 20px;
+}
+
+.chip-stack--xl .chip-stack__towers {
+  gap: 14px;
+  min-height: 30px;
+}
+
+.chip-tower {
+  display: block;
+  animation: chip-pop 200ms ease-out;
+}
+
+.chip-stack__amount {
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.chip-stack--sm .chip-stack__amount {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.chip-stack--lg .chip-stack__amount {
+  font-size: 1.5rem;
+  color: var(--color-accent);
+}
+
+.chip-stack--xl .chip-stack__amount {
+  font-size: 2rem;
+  color: var(--color-accent);
+}
+
+@keyframes chip-pop {
+  from {
+    transform: scaleY(0.3);
+    opacity: 0;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}

@@ -11,6 +11,12 @@
   --color-danger: #ef4444;
   --color-info: #4f8ef7;
 
+  /* Schema classico chip da poker: rosso/nero/verde/viola */
+  --chip-red: #dc2626;
+  --chip-black: #52525b;
+  --chip-green: #16a34a;
+  --chip-purple: #7c3aed;
+
   --radius-sm: 8px;
   --radius-md: 14px;
   --radius-lg: 22px;

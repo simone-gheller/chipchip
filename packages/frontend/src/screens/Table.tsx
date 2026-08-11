@@ -1,15 +1,32 @@
 import { useEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { STARTING_STACK } from "@chipchip/engine";
 import type { GameState, Player as EnginePlayer } from "@chipchip/engine";
 import PrimaryButton from "../components/PrimaryButton";
-import PlayerSeat from "../components/PlayerSeat";
+import PlayerCarousel from "../components/PlayerCarousel";
+import TableOverview from "../components/TableOverview";
+import ChipStack from "../components/ChipStack";
+import ChipTower from "../components/ChipTower";
+import HandHistory from "../components/HandHistory";
 import { useGameLog } from "../hooks/useGameLog";
 import { useLobbyMesh } from "../hooks/useLobbyMesh";
 import { getLocalPeerId } from "../identity";
 import { getLobbyHandoff } from "../lobbyHandoff";
 import type { Player as ViewPlayer } from "../types";
 import "./Table.css";
+
+const WIN_FLASH_MS = 1600;
+const FLIGHT_DURATION_MS = 800;
+const FLIGHT_CHIP_COLOR = "#f5b400";
+
+interface Flight {
+  id: string;
+  fromTop: number;
+  fromLeft: number;
+  toTop: number;
+  toLeft: number;
+}
 
 function toViewPlayer(player: EnginePlayer, state: GameState): ViewPlayer {
   return {
@@ -19,6 +36,8 @@ function toViewPlayer(player: EnginePlayer, state: GameState): ViewPlayer {
     folded: player.folded,
     isTurn: state.turnPlayerId === player.id,
     isDealer: state.dealerId === player.id,
+    isSmallBlind: state.smallBlindId === player.id,
+    isBigBlind: state.bigBlindId === player.id,
   };
 }
 
@@ -53,6 +72,98 @@ export default function Table() {
   const [raiseAmount, setRaiseAmount] = useState("");
   const [winnerId, setWinnerId] = useState(myPeerId);
   const [winAmount, setWinAmount] = useState("");
+  const [viewMode, setViewMode] = useState<"focus" | "overview">("focus");
+  const [viewedPlayerId, setViewedPlayerId] = useState<string | null>(null);
+
+  // Ancore DOM usate per far "volare" le chips tra pot e giocatore: il pot
+  // (in alto), lo stack dell'utente (in basso) e il giocatore attualmente
+  // inquadrato nel carosello (per animare anche le puntate/vincite altrui,
+  // quando l'utente sta guardando proprio quel giocatore).
+  const screenRef = useRef<HTMLDivElement>(null);
+  const potRef = useRef<HTMLDivElement>(null);
+  const myStackRef = useRef<HTMLDivElement>(null);
+  const carouselRef = useRef<HTMLDivElement>(null);
+
+  const [flights, setFlights] = useState<Flight[]>([]);
+  const [celebrateAmount, setCelebrateAmount] = useState<number | null>(null);
+
+  function addFlight(from: HTMLDivElement | null, to: HTMLDivElement | null) {
+    const screen = screenRef.current;
+    if (!screen || !from || !to) return;
+    const screenRect = screen.getBoundingClientRect();
+    const fromRect = from.getBoundingClientRect();
+    const toRect = to.getBoundingClientRect();
+    const flight: Flight = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      fromTop: fromRect.top - screenRect.top + fromRect.height / 2,
+      fromLeft: fromRect.left - screenRect.left + fromRect.width / 2,
+      toTop: toRect.top - screenRect.top + toRect.height / 2,
+      toLeft: toRect.left - screenRect.left + toRect.width / 2,
+    };
+    setFlights((f) => [...f, flight]);
+    setTimeout(() => {
+      setFlights((f) => f.filter((fl) => fl.id !== flight.id));
+    }, FLIGHT_DURATION_MS);
+  }
+
+  // Ancora DOM dell'attore di un evento (puntata o vincita): l'utente
+  // stesso (in basso) o, se coincide, il giocatore inquadrato nel
+  // carosello. Se l'attore non è né l'uno né l'altro non c'è un punto
+  // fisso a schermo da cui far partire/arrivare l'animazione.
+  function anchorFor(playerId: string): HTMLDivElement | null {
+    if (playerId === myPeerId) return myStackRef.current;
+    if (playerId === viewedPlayerId) return carouselRef.current;
+    return null;
+  }
+
+  // Rileva chi ha appena vinto (fine mano, showdown o fold-out) confrontando
+  // gli stack prima/dopo, per un breve pulse visivo sul suo seat, e chi ha
+  // appena puntato/rilanciato (il pot è cresciuto durante una mano in
+  // corso), per animare le chips che volano verso/dal pot.
+  const prevStateRef = useRef(state);
+  const [winningPlayerId, setWinningPlayerId] = useState<string | null>(null);
+  useEffect(() => {
+    const prev = prevStateRef.current;
+    prevStateRef.current = state;
+
+    // Puntata/rilancio/call: il pot cresce mentre la mano è ancora in corso.
+    if (prev.phase === "hand-in-progress" && state.phase === "hand-in-progress" && state.pot > prev.pot) {
+      const lastAction = state.history[state.history.length - 1];
+      if (lastAction) addFlight(anchorFor(lastAction.playerId), potRef.current);
+    }
+
+    // Fine mano: il pot va al vincitore.
+    if (prev.phase === "hand-in-progress" && state.phase === "lobby") {
+      const winner = state.players.find((p) => {
+        const before = prev.players.find((pp) => pp.id === p.id);
+        return before && p.stack > before.stack;
+      });
+      if (!winner) return;
+
+      const before = prev.players.find((pp) => pp.id === winner.id);
+      const amount = before ? winner.stack - before.stack : 0;
+
+      setWinningPlayerId(winner.id);
+      addFlight(potRef.current, anchorFor(winner.id));
+      if (winner.id === myPeerId) setCelebrateAmount(amount);
+
+      const timer = setTimeout(() => {
+        setWinningPlayerId(null);
+        setCelebrateAmount(null);
+      }, WIN_FLASH_MS);
+      return () => clearTimeout(timer);
+    }
+  }, [state]);
+
+  // Il carosello segue di default chi ha il turno; una volta che l'utente
+  // sceglie manualmente qualcuno con le frecce non lo forziamo più a
+  // seguire il turno, solo se il giocatore selezionato sparisce (es. lascia
+  // il tavolo) torniamo a un default sensato.
+  useEffect(() => {
+    if (viewedPlayerId !== null && state.players.some((p) => p.id === viewedPlayerId)) return;
+    if (state.players.length === 0) return;
+    setViewedPlayerId(state.turnPlayerId ?? state.players[0].id);
+  }, [state.players, state.turnPlayerId, viewedPlayerId]);
 
   function dispatch(input: Parameters<typeof dispatchLocal>[0]) {
     const event = dispatchLocal(input);
@@ -86,6 +197,17 @@ export default function Table() {
 
   const isYourTurn = state.turnPlayerId === myPeerId;
   const activePlayers = state.players.filter((p) => !p.folded);
+  const myCommitted = state.players.find((p) => p.id === myPeerId)?.committed ?? 0;
+  const amountToCall = state.currentBet - myCommitted;
+  const viewPlayers = state.players.map((p) => toViewPlayer(p, state));
+
+  function cycleViewedPlayer(direction: 1 | -1) {
+    if (!viewedPlayerId) return;
+    const ids = state.players.map((p) => p.id);
+    const idx = ids.indexOf(viewedPlayerId);
+    if (idx === -1) return;
+    setViewedPlayerId(ids[(idx + direction + ids.length) % ids.length]);
+  }
 
   function handleFold() {
     dispatch({ type: "player-folded", playerId: myPeerId });
@@ -100,7 +222,7 @@ export default function Table() {
       type: "bet-placed",
       playerId: myPeerId,
       kind: "call",
-      amount: state.currentBet,
+      amount: amountToCall,
     });
   }
 
@@ -123,25 +245,66 @@ export default function Table() {
     dispatch({ type: "hand-started", dealerId, order });
   }
 
+  const myStack = state.players.find((p) => p.id === myPeerId)?.stack ?? 0;
+
   return (
-    <div className="screen table-screen">
+    <div className="screen table-screen" ref={screenRef}>
       <div className="table-screen__header">
         <span className="table-screen__code">{lobbyCode}</span>
         <PrimaryButton variant="secondary" style={{ width: "auto" }} onClick={() => navigate("/")}>
-          Pausa
+          Esci
         </PrimaryButton>
       </div>
 
-      <div className="table-screen__seats">
-        {state.players.map((player) => (
-          <PlayerSeat key={player.id} player={toViewPlayer(player, state)} />
-        ))}
-      </div>
+      {viewMode === "focus" && (
+        <div className="card table-screen__pot" ref={potRef}>
+          <div className="table-screen__pot-label text-muted">Pot</div>
+          <ChipStack amount={state.pot} size="xl" />
+        </div>
+      )}
 
-      <div className="card table-screen__pot">
-        <div className="table-screen__pot-label text-muted">Pot</div>
-        <div className="table-screen__pot-amount">{state.pot}</div>
-      </div>
+      <button
+        type="button"
+        className="table-screen__view-toggle"
+        onClick={() => setViewMode((m) => (m === "focus" ? "overview" : "focus"))}
+      >
+        {viewMode === "focus" ? "Vedi tutto il tavolo ⤢" : "Torna al singolo giocatore ⤡"}
+      </button>
+
+      {viewMode === "focus" ? (
+        <div ref={carouselRef}>
+          <PlayerCarousel
+            players={viewPlayers}
+            selectedId={viewedPlayerId}
+            onPrev={() => cycleViewedPlayer(-1)}
+            onNext={() => cycleViewedPlayer(1)}
+            isWinning={viewedPlayerId === winningPlayerId}
+          />
+        </div>
+      ) : (
+        <TableOverview players={viewPlayers} pot={state.pot} />
+      )}
+
+      {flights.length > 0 && (
+        <div className="table-screen__flights" aria-hidden="true">
+          {flights.map((f) => (
+            <div
+              key={f.id}
+              className="chip-flight"
+              style={
+                {
+                  "--fly-from-top": `${f.fromTop}px`,
+                  "--fly-from-left": `${f.fromLeft}px`,
+                  "--fly-to-top": `${f.toTop}px`,
+                  "--fly-to-left": `${f.toLeft}px`,
+                } as CSSProperties
+              }
+            >
+              <ChipTower count={4} color={FLIGHT_CHIP_COLOR} size={16} />
+            </div>
+          ))}
+        </div>
+      )}
 
       {state.phase === "hand-in-progress" ? (
         isYourTurn ? (
@@ -150,9 +313,9 @@ export default function Table() {
               <PrimaryButton variant="danger" onClick={handleFold}>
                 Fold
               </PrimaryButton>
-              {state.currentBet > 0 ? (
+              {amountToCall > 0 ? (
                 <PrimaryButton variant="primary" onClick={handleCall}>
-                  Call {state.currentBet}
+                  Call {amountToCall}
                 </PrimaryButton>
               ) : (
                 <PrimaryButton variant="primary" onClick={handleCheck}>
@@ -216,20 +379,28 @@ export default function Table() {
         </div>
       )}
 
-      <div className="table-screen__history">
-        <h2>Storico mano</h2>
-        {state.history.map((entry, i) => (
-          <div key={i} className="table-screen__history-item">
-            <span>{state.players.find((p) => p.id === entry.playerId)?.name ?? entry.playerId}</span>
-            <span className="text-muted">
-              {entry.type === "fold" && "si è ritirato"}
-              {entry.type === "call" && `ha pareggiato ${entry.amount}`}
-              {entry.type === "raise" && `ha rilanciato a ${entry.amount}`}
-              {entry.type === "check" && "check"}
-            </span>
+      <div className="table-screen__my-stack-wrap">
+        <div
+          className={`card table-screen__my-stack${celebrateAmount !== null ? " table-screen__my-stack--winning" : ""}`}
+          ref={myStackRef}
+        >
+          <div className="table-screen__pot-label text-muted">Le tue chips</div>
+          <ChipStack amount={myStack} size="xl" />
+        </div>
+        {celebrateAmount !== null && (
+          <div className="table-screen__celebration" aria-hidden="true">
+            +{celebrateAmount}
           </div>
-        ))}
+        )}
       </div>
+
+      <HandHistory
+        entries={state.history.map((entry) => ({
+          playerName: state.players.find((p) => p.id === entry.playerId)?.name ?? entry.playerId,
+          type: entry.type,
+          amount: entry.amount,
+        }))}
+      />
     </div>
   );
 }

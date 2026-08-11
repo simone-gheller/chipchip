@@ -57,6 +57,7 @@ function applyPlayerJoined(
     name: event.name,
     stack: event.startingStack,
     folded: false,
+    committed: 0,
   };
 
   return {
@@ -86,6 +87,32 @@ function applyPlayerLeft(
   };
 }
 
+/**
+ * Deriva small e big blind dalla posizione del dealer nell'ordine dei
+ * seat, per il solo scopo di marcare i seat in UI (regola standard:
+ * heads-up il dealer è anche small blind; con 3+ giocatori i due bui sono
+ * i due seat successivi al dealer). Non influenza chi agisce per primo:
+ * quello resta `order[0]`, invariato.
+ */
+function deriveBlinds(
+  order: PeerId[],
+  dealerId: PeerId,
+): { smallBlindId: PeerId | null; bigBlindId: PeerId | null } {
+  const dealerIdx = order.indexOf(dealerId);
+  if (dealerIdx === -1) return { smallBlindId: null, bigBlindId: null };
+
+  if (order.length === 2) {
+    return { smallBlindId: dealerId, bigBlindId: order[(dealerIdx + 1) % 2] };
+  }
+  if (order.length >= 3) {
+    return {
+      smallBlindId: order[(dealerIdx + 1) % order.length],
+      bigBlindId: order[(dealerIdx + 2) % order.length],
+    };
+  }
+  return { smallBlindId: null, bigBlindId: null };
+}
+
 function applyHandStarted(
   state: GameState,
   event: GameEvent & { type: "hand-started" },
@@ -95,19 +122,30 @@ function applyHandStarted(
   if (!event.order.every((id) => findPlayer(state, id))) return state;
   if (!findPlayer(state, event.dealerId)) return state;
 
+  const { smallBlindId, bigBlindId } = deriveBlinds(event.order, event.dealerId);
+
   return {
     ...state,
     phase: "hand-in-progress",
     order: event.order,
     dealerId: event.dealerId,
+    smallBlindId,
+    bigBlindId,
     turnPlayerId: event.order[0],
     pot: 0,
     currentBet: 0,
     history: [],
-    players: state.players.map((p) => ({ ...p, folded: false })),
+    players: state.players.map((p) => ({ ...p, folded: false, committed: 0 })),
   };
 }
 
+/**
+ * `currentBet` è il livello totale da raggiungere in questa mano, non
+ * l'importo da pagare adesso: ogni giocatore paga solo la differenza tra
+ * quel livello e quanto ha già messo (`committed`). Senza questo, un
+ * giocatore che ha già puntato e si ritrova a dover pareggiare un rilancio
+ * pagherebbe di nuovo l'intero importo invece del solo di più.
+ */
 function applyBetPlaced(
   state: GameState,
   event: GameEvent & { type: "bet-placed" },
@@ -122,23 +160,28 @@ function applyBetPlaced(
   let newCurrentBet = state.currentBet;
 
   if (event.kind === "check") {
-    if (state.currentBet !== 0) return state;
+    // Valido non solo quando nessuno ha ancora puntato, ma anche quando
+    // questo giocatore ha già pareggiato in una sua mossa precedente.
+    if (state.currentBet - player.committed > 0) return state;
     appliedAmount = 0;
   } else if (event.kind === "call") {
-    if (state.currentBet === 0) return state;
-    appliedAmount = Math.min(state.currentBet, player.stack);
+    const owed = state.currentBet - player.committed;
+    if (owed <= 0) return state;
+    appliedAmount = Math.min(owed, player.stack);
   } else {
-    if (event.amount <= state.currentBet || event.amount > player.stack) {
-      return state;
-    }
-    appliedAmount = event.amount;
+    if (event.amount <= state.currentBet) return state;
+    const owed = event.amount - player.committed;
+    if (owed <= 0 || owed > player.stack) return state;
+    appliedAmount = owed;
     newCurrentBet = event.amount;
   }
 
   return {
     ...state,
     players: state.players.map((p) =>
-      p.id === event.playerId ? { ...p, stack: p.stack - appliedAmount } : p,
+      p.id === event.playerId
+        ? { ...p, stack: p.stack - appliedAmount, committed: p.committed + appliedAmount }
+        : p,
     ),
     pot: state.pot + appliedAmount,
     currentBet: newCurrentBet,
@@ -160,7 +203,9 @@ function endHand(state: GameState, winnerId: PeerId, amount: number): GameState 
     ...state,
     phase: "lobby",
     players: state.players.map((p) =>
-      p.id === winnerId ? { ...p, stack: p.stack + amount, folded: false } : { ...p, folded: false },
+      p.id === winnerId
+        ? { ...p, stack: p.stack + amount, folded: false, committed: 0 }
+        : { ...p, folded: false, committed: 0 },
     ),
     pot: 0,
     currentBet: 0,

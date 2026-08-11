@@ -1,0 +1,113 @@
+.player-carousel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.player-carousel__arrow {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-alt);
+  color: var(--color-text);
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.player-carousel__arrow:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.player-carousel__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 150px;
+  border-radius: var(--radius-lg);
+  padding: var(--space-3) var(--space-2);
+  transition: opacity 150ms ease;
+}
+
+.player-carousel__card--folded {
+  opacity: 0.45;
+}
+
+.player-carousel__badges {
+  display: flex;
+  gap: var(--space-2);
+  min-height: 22px;
+}
+
+.player-carousel__badge {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.player-carousel__badge--dealer {
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.player-carousel__badge--blind {
+  background: var(--color-info);
+  color: #fff;
+}
+
+.player-carousel__avatar {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--color-surface-alt);
+  border: 2px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 1.4rem;
+}
+
+.player-carousel__avatar--turn {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 4px rgba(245, 180, 0, 0.25);
+}
+
+.player-carousel__name {
+  font-weight: 700;
+}
+
+.player-carousel__card--winning {
+  animation: player-carousel-win 1.6s ease-out;
+}
+
+.player-carousel__card--winning .player-carousel__avatar {
+  box-shadow: 0 0 0 5px rgba(245, 180, 0, 0.5);
+}
+
+@keyframes player-carousel-win {
+  0% {
+    transform: scale(1);
+  }
+  20% {
+    transform: scale(1.08);
+  }
+  40% {
+    transform: scale(1);
+  }
+  60% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
