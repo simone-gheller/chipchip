@@ -17,8 +17,47 @@ import type { Player as ViewPlayer } from "../types";
 import "./Table.css";
 
 const WIN_FLASH_MS = 1600;
+const WINNER_ANNOUNCEMENT_MS = 2600;
 const FLIGHT_DURATION_MS = 800;
 const FLIGHT_CHIP_COLOR = "#f5b400";
+const FIREWORK_BURSTS = [20, 50, 80];
+const FIREWORK_SPARKS_PER_BURST = 10;
+
+const STREET_LABELS: Record<GameState["street"], string> = {
+  preflop: "Pre-flop",
+  flop: "Flop",
+  turn: "Turn",
+  river: "River",
+  showdown: "Showdown!",
+};
+
+function CornerArrowIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <path
+        d="M6 18 L6 10 L14 10"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M11 7 L14 10 L11 13"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 interface Flight {
   id: string;
@@ -58,8 +97,14 @@ export default function Table() {
   const { lobbyCode = "" } = useParams<{ lobbyCode: string }>();
   const [myPeerId] = useState(() => getLocalPeerId());
   const [handoff] = useState(
-    () => getLobbyHandoff(lobbyCode) ?? { name: "Giocatore", startingStack: STARTING_STACK },
+    () =>
+      getLobbyHandoff(lobbyCode) ?? {
+        name: "Giocatore",
+        startingStack: STARTING_STACK,
+        isHost: false,
+      },
   );
+  const isHost = handoff.isHost;
 
   const { state, dispatch: dispatchLocal, mergeRemote, getAllEvents, ready } = useGameLog(lobbyCode);
   const { broadcast } = useLobbyMesh(lobbyCode, myPeerId, handoff.name, {
@@ -134,6 +179,11 @@ export default function Table() {
   // corso), per animare le chips che volano verso/dal pot.
   const prevStateRef = useRef(state);
   const [winningPlayerId, setWinningPlayerId] = useState<string | null>(null);
+  const [winnerAnnouncement, setWinnerAnnouncement] = useState<{
+    playerId: string;
+    name: string;
+    amount: number;
+  } | null>(null);
   useEffect(() => {
     const prev = prevStateRef.current;
     prevStateRef.current = state;
@@ -144,21 +194,27 @@ export default function Table() {
       if (lastAction) addFlight(anchorFor(lastAction.playerId), potRef.current);
     }
 
-    // Fine mano: il pot va al vincitore.
+    // Fine mano: il pot va al vincitore. Pulse breve sul seat (WIN_FLASH_MS)
+    // + popup di annuncio più lungo e visibile a tutti (WINNER_ANNOUNCEMENT_MS),
+    // sia per showdown dichiarato sia per vittoria automatica da fold-out.
     if (prev.phase === "hand-in-progress" && state.phase === "lobby") {
       const winner = state.players.find((p) => {
         const before = prev.players.find((pp) => pp.id === p.id);
         return before && p.stack > before.stack;
       });
       if (!winner) return;
+      const before = prev.players.find((pp) => pp.id === winner.id)!;
 
       setWinningPlayerId(winner.id);
       addFlight(potRef.current, anchorFor(winner.id));
+      setWinnerAnnouncement({ playerId: winner.id, name: winner.name, amount: winner.stack - before.stack });
 
-      const timer = setTimeout(() => {
-        setWinningPlayerId(null);
-      }, WIN_FLASH_MS);
-      return () => clearTimeout(timer);
+      const pulseTimer = setTimeout(() => setWinningPlayerId(null), WIN_FLASH_MS);
+      const announceTimer = setTimeout(() => setWinnerAnnouncement(null), WINNER_ANNOUNCEMENT_MS);
+      return () => {
+        clearTimeout(pulseTimer);
+        clearTimeout(announceTimer);
+      };
     }
   }, [state]);
 
@@ -252,59 +308,76 @@ export default function Table() {
     dispatch({ type: "hand-started", dealerId, order });
   }
 
-  // Azioni di turno: rilancio (input + bottone) in alto, call/check sotto,
-  // fold come link testuale in fondo — stesso ordine del mockup di
-  // riferimento. Vive nella action bar fissa sul fondo, uguale sia in
-  // modalità focus che overview.
+  // Azioni di turno: input di rilancio in alto, poi rilancia/call/fold uno
+  // accanto all'altro nella stessa riga. Vive nella action bar fissa sul
+  // fondo, uguale sia in modalità focus che overview. La "nuova mano" è
+  // riservata all'host (flag locale, vedi lobbyHandoff.ts).
   const actionsContent =
     state.phase === "hand-in-progress" ? (
       isYourTurn ? (
         <div className="table-screen__action-rail">
-          <div className="table-screen__raise-row table-screen__raise-row--rail">
-            <input
-              type="number"
-              placeholder={`Rilancia (> ${state.currentBet})`}
-              value={raiseAmount}
-              onChange={(e) => setRaiseAmount(e.target.value)}
-            />
+          <input
+            type="number"
+            className="table-screen__raise-input"
+            placeholder={`Rilancia (> ${state.currentBet})`}
+            value={raiseAmount}
+            onChange={(e) => setRaiseAmount(e.target.value)}
+          />
+          <div className="table-screen__action-buttons">
             <PrimaryButton variant="primary" onClick={handleRaise}>
               Rilancia
             </PrimaryButton>
+            {amountToCall > 0 ? (
+              <PrimaryButton variant="secondary" onClick={handleCall}>
+                Call {amountToCall}
+              </PrimaryButton>
+            ) : (
+              <PrimaryButton variant="secondary" onClick={handleCheck}>
+                Check
+              </PrimaryButton>
+            )}
+            <PrimaryButton variant="danger" onClick={handleFold}>
+              Fold
+            </PrimaryButton>
           </div>
-          {amountToCall > 0 ? (
-            <PrimaryButton variant="secondary" onClick={handleCall}>
-              Call {amountToCall}
-            </PrimaryButton>
-          ) : (
-            <PrimaryButton variant="secondary" onClick={handleCheck}>
-              Check
-            </PrimaryButton>
-          )}
-          <button type="button" className="table-screen__fold-link" onClick={handleFold}>
-            Fold
-          </button>
         </div>
       ) : (
         <p className="table-screen__waiting text-muted">
           In attesa di {state.players.find((p) => p.id === state.turnPlayerId)?.name}…
         </p>
       )
-    ) : state.players.length >= 2 ? (
+    ) : state.players.length < 2 ? (
+      <p className="table-screen__waiting text-muted">In attesa di altri giocatori…</p>
+    ) : isHost ? (
       <PrimaryButton variant="primary" onClick={handleNextHand}>
         Nuova mano
       </PrimaryButton>
     ) : (
-      <p className="table-screen__waiting text-muted">In attesa di altri giocatori…</p>
+      <p className="table-screen__waiting text-muted">In attesa che l'host inizi una nuova mano…</p>
     );
 
   return (
     <div className="screen table-screen" ref={screenRef}>
       <div className="table-screen__header">
         <span className="table-screen__code">{lobbyCode}</span>
-        <PrimaryButton variant="secondary" style={{ width: "auto" }} onClick={() => navigate("/")}>
-          Esci
-        </PrimaryButton>
+        <div className="table-screen__header-actions">
+          <button
+            type="button"
+            className="table-screen__view-toggle"
+            onClick={() => setViewMode((m) => (m === "focus" ? "overview" : "focus"))}
+          >
+            <CornerArrowIcon />
+            Tavolo
+          </button>
+          <PrimaryButton variant="secondary" style={{ width: "auto" }} onClick={() => navigate("/")}>
+            Esci
+          </PrimaryButton>
+        </div>
       </div>
+
+      {state.phase === "hand-in-progress" && (
+        <div className="table-screen__street-badge">{STREET_LABELS[state.street]}</div>
+      )}
 
       {viewMode === "focus" && (
         <div className="card table-screen__pot" ref={potRef}>
@@ -312,14 +385,6 @@ export default function Table() {
           <ChipStack amount={state.pot} size="xl" />
         </div>
       )}
-
-      <button
-        type="button"
-        className="table-screen__view-toggle"
-        onClick={() => setViewMode((m) => (m === "focus" ? "overview" : "focus"))}
-      >
-        {viewMode === "focus" ? "Vedi tutto il tavolo ⤢" : "Torna al singolo giocatore ⤡"}
-      </button>
 
       {viewMode === "focus" ? (
         <div className="table-screen__carousel-col" ref={carouselRef}>
@@ -356,30 +421,71 @@ export default function Table() {
         </div>
       )}
 
-      {state.phase === "hand-in-progress" && (
-        <div className="card table-screen__winner">
-          <h2>Chi ha vinto?</h2>
-          <div className="table-screen__winner-row">
-            <select
-              value={winnerId}
-              onChange={(e) => setWinnerId(e.target.value)}
-            >
-              {activePlayers.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-            <input
-              type="number"
-              placeholder="Importo"
-              value={winAmount}
-              onChange={(e) => setWinAmount(e.target.value)}
-            />
+      {isHost && state.phase === "hand-in-progress" && state.street === "showdown" && (
+        <div className="table-screen__showdown-overlay">
+          <div className="card table-screen__showdown-modal">
+            <h2>Showdown!</h2>
+            <p className="table-screen__showdown-subtitle text-muted">Declare the winner</p>
+            <div className="table-screen__winner-row">
+              <select value={winnerId} onChange={(e) => setWinnerId(e.target.value)}>
+                {activePlayers.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="number"
+                placeholder="Importo"
+                value={winAmount}
+                onChange={(e) => setWinAmount(e.target.value)}
+              />
+            </div>
+            <PrimaryButton variant="primary" onClick={handleDeclareWinner}>
+              Dichiara vincitore
+            </PrimaryButton>
           </div>
-          <PrimaryButton variant="secondary" onClick={handleDeclareWinner}>
-            Chiudi mano
-          </PrimaryButton>
+        </div>
+      )}
+
+      {winnerAnnouncement && (
+        <div className="table-screen__winner-popup-overlay" aria-hidden="true">
+          <div className="table-screen__winner-popup">
+            <div className="table-screen__winner-popup-fireworks">
+              {FIREWORK_BURSTS.map((left, burstIdx) => (
+                <div
+                  key={burstIdx}
+                  className="table-screen__winner-popup-burst"
+                  style={{ left: `${left}%` } as CSSProperties}
+                >
+                  {Array.from({ length: FIREWORK_SPARKS_PER_BURST }).map((_, i) => (
+                    <span
+                      key={i}
+                      className="table-screen__winner-popup-spark"
+                      style={
+                        {
+                          "--angle": `${(360 / FIREWORK_SPARKS_PER_BURST) * i}deg`,
+                          "--delay": `${burstIdx * 150 + (i % 5) * 40}ms`,
+                        } as CSSProperties
+                      }
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
+            {winnerAnnouncement.playerId === myPeerId ? (
+              <>
+                <h2>Complimenti!</h2>
+                <p>Hai vinto il piatto!</p>
+              </>
+            ) : (
+              <>
+                <h2>{winnerAnnouncement.name}</h2>
+                <p>ha vinto il piatto!</p>
+              </>
+            )}
+            <div className="table-screen__winner-popup-amount">+{winnerAnnouncement.amount}</div>
+          </div>
         </div>
       )}
 
