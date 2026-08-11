@@ -2,28 +2,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-4);
-}
-
-.player-carousel__arrow {
-  flex-shrink: 0;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-alt);
-  color: var(--color-text);
-  font-size: 1.5rem;
-  line-height: 1;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.player-carousel__arrow:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
 }
 
 .player-carousel__card {
@@ -35,6 +13,40 @@
   border-radius: var(--radius-lg);
   padding: var(--space-3) var(--space-2);
   transition: opacity 150ms ease;
+}
+
+/* Avatar + frecce su/giù affiancate, non più a flancare l'intera card. */
+.player-carousel__avatar-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.player-carousel__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.player-carousel__chevron {
+  flex-shrink: 0;
+  width: 26px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-alt);
+  color: var(--color-text-muted);
+  font-size: 0.65rem;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.player-carousel__chevron:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
 }
 
 .player-carousel__card--folded {

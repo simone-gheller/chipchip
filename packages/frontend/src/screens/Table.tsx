@@ -247,6 +247,51 @@ export default function Table() {
 
   const myStack = state.players.find((p) => p.id === myPeerId)?.stack ?? 0;
 
+  // Azioni di turno: rilancio (input + bottone) in alto, call/check sotto,
+  // fold come link testuale in fondo — stesso ordine del mockup di
+  // riferimento. Usato sia nel rail affiancato al carosello (focus) sia,
+  // da solo, sotto la vista d'insieme (overview).
+  const actionsContent =
+    state.phase === "hand-in-progress" ? (
+      isYourTurn ? (
+        <div className="table-screen__action-rail">
+          <div className="table-screen__raise-row table-screen__raise-row--rail">
+            <input
+              type="number"
+              placeholder={`Rilancia (> ${state.currentBet})`}
+              value={raiseAmount}
+              onChange={(e) => setRaiseAmount(e.target.value)}
+            />
+            <PrimaryButton variant="primary" onClick={handleRaise}>
+              Rilancia
+            </PrimaryButton>
+          </div>
+          {amountToCall > 0 ? (
+            <PrimaryButton variant="secondary" onClick={handleCall}>
+              Call {amountToCall}
+            </PrimaryButton>
+          ) : (
+            <PrimaryButton variant="secondary" onClick={handleCheck}>
+              Check
+            </PrimaryButton>
+          )}
+          <button type="button" className="table-screen__fold-link" onClick={handleFold}>
+            Fold
+          </button>
+        </div>
+      ) : (
+        <p className="table-screen__waiting text-muted">
+          In attesa di {state.players.find((p) => p.id === state.turnPlayerId)?.name}…
+        </p>
+      )
+    ) : state.players.length >= 2 ? (
+      <PrimaryButton variant="primary" onClick={handleNextHand}>
+        Nuova mano
+      </PrimaryButton>
+    ) : (
+      <p className="table-screen__waiting text-muted">In attesa di altri giocatori…</p>
+    );
+
   return (
     <div className="screen table-screen" ref={screenRef}>
       <div className="table-screen__header">
@@ -272,17 +317,25 @@ export default function Table() {
       </button>
 
       {viewMode === "focus" ? (
-        <div ref={carouselRef}>
-          <PlayerCarousel
-            players={viewPlayers}
-            selectedId={viewedPlayerId}
-            onPrev={() => cycleViewedPlayer(-1)}
-            onNext={() => cycleViewedPlayer(1)}
-            isWinning={viewedPlayerId === winningPlayerId}
-          />
+        <div className="table-screen__mid">
+          <div className="table-screen__carousel-col" ref={carouselRef}>
+            <PlayerCarousel
+              players={viewPlayers}
+              selectedId={viewedPlayerId}
+              onPrev={() => cycleViewedPlayer(-1)}
+              onNext={() => cycleViewedPlayer(1)}
+              isWinning={viewedPlayerId === winningPlayerId}
+            />
+          </div>
+          <div className="table-screen__mid-actions">{actionsContent}</div>
         </div>
       ) : (
-        <TableOverview players={viewPlayers} pot={state.pot} />
+        <>
+          <TableOverview players={viewPlayers} pot={state.pot} />
+          <div className="table-screen__mid-actions table-screen__mid-actions--standalone">
+            {actionsContent}
+          </div>
+        </>
       )}
 
       {flights.length > 0 && (
@@ -304,52 +357,6 @@ export default function Table() {
             </div>
           ))}
         </div>
-      )}
-
-      {state.phase === "hand-in-progress" ? (
-        isYourTurn ? (
-          <div className="btn-block-group">
-            <div className="table-screen__actions">
-              <PrimaryButton variant="danger" onClick={handleFold}>
-                Fold
-              </PrimaryButton>
-              {amountToCall > 0 ? (
-                <PrimaryButton variant="primary" onClick={handleCall}>
-                  Call {amountToCall}
-                </PrimaryButton>
-              ) : (
-                <PrimaryButton variant="primary" onClick={handleCheck}>
-                  Check
-                </PrimaryButton>
-              )}
-            </div>
-            <div className="table-screen__raise-row">
-              <input
-                type="number"
-                placeholder={`Rilancia (> ${state.currentBet})`}
-                value={raiseAmount}
-                onChange={(e) => setRaiseAmount(e.target.value)}
-              />
-              <PrimaryButton
-                variant="secondary"
-                style={{ width: "auto" }}
-                onClick={handleRaise}
-              >
-                Rilancia
-              </PrimaryButton>
-            </div>
-          </div>
-        ) : (
-          <p className="table-screen__waiting text-muted">
-            In attesa di {state.players.find((p) => p.id === state.turnPlayerId)?.name}…
-          </p>
-        )
-      ) : state.players.length >= 2 ? (
-        <PrimaryButton variant="primary" onClick={handleNextHand}>
-          Nuova mano
-        </PrimaryButton>
-      ) : (
-        <p className="table-screen__waiting text-muted">In attesa di altri giocatori…</p>
       )}
 
       {state.phase === "hand-in-progress" && (

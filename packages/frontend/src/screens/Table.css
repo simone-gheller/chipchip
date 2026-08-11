@@ -41,19 +41,49 @@
   margin-bottom: var(--space-2);
 }
 
-.table-screen__actions {
+/* Sezione centrale in modalità focus: carosello giocatore a sinistra,
+   rail di azioni a destra — allineato al mockup di riferimento (frecce
+   su/giù accanto all'avatar, azioni impilate verticalmente). */
+.table-screen__mid {
   display: flex;
+  align-items: flex-start;
   gap: var(--space-3);
 }
 
-.table-screen__actions .btn {
+.table-screen__carousel-col {
   flex: 1;
+  min-width: 0;
+}
+
+.table-screen__mid-actions {
+  flex-shrink: 0;
+  width: 132px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 100%;
+}
+
+.table-screen__mid-actions--standalone {
+  width: auto;
+  align-self: center;
+}
+
+.table-screen__action-rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
 .table-screen__raise-row {
   display: flex;
   gap: var(--space-2);
   align-items: center;
+}
+
+.table-screen__raise-row--rail {
+  flex-direction: column;
+  align-items: stretch;
 }
 
 .table-screen__raise-row input,
@@ -66,6 +96,27 @@
   background: var(--color-surface-alt);
   color: var(--color-text);
   font-size: 1rem;
+}
+
+.table-screen__raise-row--rail input {
+  width: 100%;
+}
+
+/* Fold come link testuale minimale, non un bottone pieno — così l'azione
+   "irreversibile" resta visivamente secondaria rispetto a call/raise. */
+.table-screen__fold-link {
+  background: none;
+  border: none;
+  color: var(--color-danger);
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: var(--space-2);
+  cursor: pointer;
+  text-align: center;
+}
+
+.table-screen__fold-link:active {
+  opacity: 0.7;
 }
 
 .table-screen__winner {
