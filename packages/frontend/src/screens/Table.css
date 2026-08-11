@@ -19,8 +19,16 @@
   color: var(--color-text-muted);
 }
 
+.table-screen__header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .table-screen__view-toggle {
-  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   padding: var(--space-2) var(--space-4);
   border-radius: 999px;
   border: 1px solid var(--color-border);
@@ -29,6 +37,19 @@
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
+}
+
+.table-screen__street-badge {
+  align-self: center;
+  padding: var(--space-1) var(--space-4);
+  border-radius: 999px;
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+  color: var(--color-accent);
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
 }
 
 .table-screen__pot {
@@ -67,18 +88,7 @@
   z-index: 30;
 }
 
-.table-screen__raise-row {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-}
-
-.table-screen__raise-row--rail {
-  flex-direction: column;
-  align-items: stretch;
-}
-
-.table-screen__raise-row input,
+.table-screen__raise-input,
 .table-screen__winner-row input,
 .table-screen__winner-row select {
   flex: 1;
@@ -90,36 +100,167 @@
   font-size: 1rem;
 }
 
-.table-screen__raise-row--rail input {
+.table-screen__raise-input {
   width: 100%;
+  box-sizing: border-box;
 }
 
-/* Fold come link testuale minimale, non un bottone pieno — così l'azione
-   "irreversibile" resta visivamente secondaria rispetto a call/raise. */
-.table-screen__fold-link {
-  background: none;
-  border: none;
-  color: var(--color-danger);
-  font-size: 0.9rem;
-  font-weight: 600;
-  padding: var(--space-2);
-  cursor: pointer;
-  text-align: center;
+/* Rilancia, call/check e fold sulla stessa riga, larghezza equa. */
+.table-screen__action-buttons {
+  display: flex;
+  gap: var(--space-2);
 }
 
-.table-screen__fold-link:active {
-  opacity: 0.7;
+.table-screen__action-buttons > button {
+  flex: 1;
+  min-width: 0;
 }
 
-.table-screen__winner {
+.table-screen__showdown-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-5);
+  background: rgba(11, 14, 20, 0.72);
+}
+
+.table-screen__showdown-modal {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  width: 100%;
+  max-width: 360px;
+  text-align: center;
+}
+
+.table-screen__showdown-modal h2 {
+  margin: 0;
+}
+
+.table-screen__showdown-subtitle {
+  margin: calc(var(--space-2) * -1) 0 0;
+  font-size: 0.85rem;
 }
 
 .table-screen__winner-row {
   display: flex;
   gap: var(--space-2);
+}
+
+/* Popup di annuncio vincitore: visibile a tutti (non solo host), testo
+   diverso per chi ha vinto vs gli altri, fuochi d'artificio decorativi. */
+.table-screen__winner-popup-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-5);
+  background: rgba(11, 14, 20, 0.78);
+  animation: winner-popup-fade 200ms ease-out;
+}
+
+.table-screen__winner-popup {
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  padding: var(--space-6) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  text-align: center;
+  animation: winner-popup-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.table-screen__winner-popup h2 {
+  margin: 0 0 var(--space-2);
+  font-size: 1.5rem;
+}
+
+.table-screen__winner-popup p {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.table-screen__winner-popup-amount {
+  margin-top: var(--space-3);
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: var(--color-accent);
+}
+
+.table-screen__winner-popup-fireworks {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.table-screen__winner-popup-burst {
+  position: absolute;
+  top: 10%;
+  width: 0;
+  height: 0;
+}
+
+.table-screen__winner-popup-spark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  opacity: 0;
+  transform: rotate(var(--angle)) translateY(0) scale(0);
+  animation: winner-popup-spark 1100ms ease-out var(--delay, 0ms) forwards;
+}
+
+.table-screen__winner-popup-spark:nth-child(3n + 1) {
+  background: var(--color-info);
+}
+
+.table-screen__winner-popup-spark:nth-child(3n + 2) {
+  background: #ff5f6d;
+}
+
+@keyframes winner-popup-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes winner-popup-pop {
+  0% {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes winner-popup-spark {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--angle)) translateY(0) scale(0);
+  }
+  20% {
+    opacity: 1;
+    transform: rotate(var(--angle)) translateY(-16px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--angle)) translateY(-90px) scale(0.3);
+  }
 }
 
 .table-screen__waiting {

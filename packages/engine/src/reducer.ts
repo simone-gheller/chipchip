@@ -1,4 +1,50 @@
-import type { GameEvent, GameState, Player, PeerId } from "./types";
+import type { GameEvent, GameState, Player, PeerId, Street } from "./types";
+
+const STREET_ORDER: Street[] = ["preflop", "flop", "turn", "river", "showdown"];
+
+function nextStreet(street: Street): Street {
+  return STREET_ORDER[Math.min(STREET_ORDER.indexOf(street) + 1, STREET_ORDER.length - 1)];
+}
+
+/**
+ * Apre una nuova fase della mano: nessuno ha ancora agito, `currentBet` e
+ * `committed` ripartono da zero (si può pareggiare/rilanciare rispetto al
+ * nuovo giro, non a quanto messo nelle fasi precedenti), e ad agire per
+ * primo è il primo giocatore attivo nell'ordine di turno. A showdown non
+ * c'è più nessuno da far agire.
+ */
+function beginStreet(state: GameState, street: Street): GameState {
+  const firstActive =
+    street === "showdown"
+      ? null
+      : (state.order.find((id) => {
+          const p = findPlayer(state, id);
+          return p && !p.folded;
+        }) ?? null);
+
+  return {
+    ...state,
+    street,
+    currentBet: 0,
+    actedThisRound: [],
+    turnPlayerId: firstActive,
+    players: state.players.map((p) => ({ ...p, committed: 0 })),
+  };
+}
+
+/** Il giro è chiuso quando ogni giocatore attivo ha pareggiato `currentBet` e ha agito almeno una volta a quel livello. */
+function isRoundComplete(state: GameState): boolean {
+  const active = state.players.filter((p) => !p.folded);
+  if (active.length <= 1) return false;
+  return active.every(
+    (p) => p.committed === state.currentBet && state.actedThisRound.includes(p.id),
+  );
+}
+
+function advanceStreetIfRoundComplete(state: GameState): GameState {
+  if (state.street === "showdown" || !isRoundComplete(state)) return state;
+  return beginStreet(state, nextStreet(state.street));
+}
 
 /**
  * applica(stato, evento) -> nuovoStato
@@ -134,6 +180,8 @@ function applyHandStarted(
     turnPlayerId: event.order[0],
     pot: 0,
     currentBet: 0,
+    street: "preflop",
+    actedThisRound: [],
     history: [],
     players: state.players.map((p) => ({ ...p, folded: false, committed: 0 })),
   };
@@ -176,7 +224,14 @@ function applyBetPlaced(
     newCurrentBet = event.amount;
   }
 
-  return {
+  const newActedThisRound =
+    event.kind === "raise"
+      ? [event.playerId]
+      : state.actedThisRound.includes(event.playerId)
+        ? state.actedThisRound
+        : [...state.actedThisRound, event.playerId];
+
+  const afterBet: GameState = {
     ...state,
     players: state.players.map((p) =>
       p.id === event.playerId
@@ -185,12 +240,15 @@ function applyBetPlaced(
     ),
     pot: state.pot + appliedAmount,
     currentBet: newCurrentBet,
+    actedThisRound: newActedThisRound,
     turnPlayerId: nextTurnAfter(state, event.playerId),
     history: [
       ...state.history,
       { playerId: event.playerId, type: event.kind, amount: appliedAmount },
     ],
   };
+
+  return advanceStreetIfRoundComplete(afterBet);
 }
 
 /**
@@ -209,6 +267,8 @@ function endHand(state: GameState, winnerId: PeerId, amount: number): GameState 
     ),
     pot: 0,
     currentBet: 0,
+    street: "preflop",
+    actedThisRound: [],
     turnPlayerId: null,
     history: [],
   };
@@ -239,10 +299,10 @@ function applyPlayerFolded(
     return endHand(stateAfterFold, stillActive[0].id, stateAfterFold.pot);
   }
 
-  return {
+  return advanceStreetIfRoundComplete({
     ...stateAfterFold,
     turnPlayerId: nextTurnAfter(stateAfterFold, event.playerId),
-  };
+  });
 }
 
 function applyHandWon(

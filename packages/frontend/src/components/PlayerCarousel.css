@@ -13,6 +13,7 @@
 }
 
 .player-carousel__card {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -115,5 +116,50 @@
   }
   100% {
     transform: scale(1);
+  }
+}
+
+/* Fuochi d'artificio sul vincitore: scintille che partono dal centro della
+   card e volano verso fuori in tutte le direzioni (una per --angle). */
+.player-carousel__fireworks {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.player-carousel__spark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  opacity: 0;
+  transform: rotate(var(--angle)) translateY(0) scale(0);
+  animation: player-carousel-spark 900ms ease-out var(--delay, 0ms) forwards;
+}
+
+.player-carousel__spark:nth-child(3n + 1) {
+  background: var(--color-info);
+}
+
+.player-carousel__spark:nth-child(3n + 2) {
+  background: #ff5f6d;
+}
+
+@keyframes player-carousel-spark {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--angle)) translateY(0) scale(0);
+  }
+  25% {
+    opacity: 1;
+    transform: rotate(var(--angle)) translateY(-14px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--angle)) translateY(-56px) scale(0.4);
   }
 }

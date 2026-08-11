@@ -5,6 +5,8 @@ const KEY_PREFIX = "chipchip:lobbyHandoff:";
 export interface LobbyHandoff {
   name: string;
   startingStack: number;
+  /** true solo sul device di chi ha creato la lobby — flag locale, nessuna negoziazione tra peer. */
+  isHost: boolean;
 }
 
 export function setLobbyHandoff(lobbyCode: string, handoff: LobbyHandoff): void {

@@ -185,7 +185,9 @@ describe("applyEvent — bet-placed", () => {
       afterCall,
       event({ type: "bet-placed", playerId: "p1", kind: "call", amount: 40 }),
     );
-    // il giro torna a p2, che ha già messo 40 = currentBet: può fare check
+    // tutti hanno pareggiato 40: il giro (preflop) si chiude e si apre il
+    // flop, currentBet torna a 0 — p2 (primo attivo in ordine) può checkare.
+    expect(afterP1Call.street).toBe("flop");
     const afterCheck = applyEvent(
       afterP1Call,
       event({ type: "bet-placed", playerId: "p2", kind: "check", amount: 0 }),
@@ -235,7 +237,9 @@ describe("applyEvent — bet-placed", () => {
       STARTING_STACK - 500,
     );
     expect(afterP2Calls.pot).toBe(1000);
-    expect(afterP2Calls.currentBet).toBe(500);
+    // p2 e p3 hanno pareggiato 500: il giro si chiude e si passa al flop.
+    expect(afterP2Calls.street).toBe("flop");
+    expect(afterP2Calls.currentBet).toBe(0);
   });
 
   it("a raise from a player who already contributed charges only the top-up amount", () => {
@@ -260,6 +264,75 @@ describe("applyEvent — bet-placed", () => {
       STARTING_STACK - 500,
     );
     expect(afterP2Reraise.currentBet).toBe(500);
+  });
+});
+
+describe("applyEvent — street progression", () => {
+  function checkAround(state: GameState, order: string[]): GameState {
+    return order.reduce(
+      (s, playerId) =>
+        applyEvent(s, event({ type: "bet-placed", playerId, kind: "check", amount: 0 })),
+      state,
+    );
+  }
+
+  it("starts a hand on preflop", () => {
+    expect(handInProgress().street).toBe("preflop");
+  });
+
+  it("advances preflop -> flop -> turn -> river -> showdown as each round closes by checking around", () => {
+    // ordine di turno: p2, p3, p1 (vedi handInProgress)
+    let state = handInProgress();
+    state = checkAround(state, ["p2", "p3", "p1"]);
+    expect(state.street).toBe("flop");
+    expect(state.turnPlayerId).toBe("p2");
+
+    state = checkAround(state, ["p2", "p3", "p1"]);
+    expect(state.street).toBe("turn");
+
+    state = checkAround(state, ["p2", "p3", "p1"]);
+    expect(state.street).toBe("river");
+
+    state = checkAround(state, ["p2", "p3", "p1"]);
+    expect(state.street).toBe("showdown");
+    expect(state.turnPlayerId).toBeNull();
+  });
+
+  it("does not advance past showdown and stops accepting bets there", () => {
+    let state = handInProgress();
+    for (let i = 0; i < 4; i++) state = checkAround(state, ["p2", "p3", "p1"]);
+    expect(state.street).toBe("showdown");
+
+    const rejected = applyEvent(
+      state,
+      event({ type: "bet-placed", playerId: "p2", kind: "check", amount: 0 }),
+    );
+    expect(rejected).toEqual(state);
+  });
+
+  it("a fold that leaves the round complete advances the street immediately", () => {
+    // p2 e p3 pareggiano un rilancio, poi p1 folda invece di agire: il giro
+    // era già chiuso per gli attivi rimasti (p2, p3), la fase avanza.
+    let state = handInProgress();
+    state = applyEvent(state, event({ type: "bet-placed", playerId: "p2", kind: "raise", amount: 40 }));
+    state = applyEvent(state, event({ type: "bet-placed", playerId: "p3", kind: "call", amount: 40 }));
+    state = applyEvent(state, event({ type: "player-folded", playerId: "p1" }));
+    expect(state.street).toBe("flop");
+    expect(state.phase).toBe("hand-in-progress");
+  });
+
+  it("resets street and acted-this-round tracking when a new hand starts", () => {
+    let state = handInProgress();
+    state = checkAround(state, ["p2", "p3", "p1"]);
+    expect(state.street).toBe("flop");
+    state = applyEvent(state, event({ type: "hand-won", playerId: "p2", amount: state.pot }));
+
+    const nextHand = applyEvent(
+      state,
+      event({ type: "hand-started", dealerId: "p1", order: ["p2", "p3", "p1"] }),
+    );
+    expect(nextHand.street).toBe("preflop");
+    expect(nextHand.actedThisRound).toEqual([]);
   });
 });
 

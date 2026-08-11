@@ -34,6 +34,7 @@ export default function CreateLobby() {
     setLobbyHandoff(lobbyCode, {
       name: name.trim(),
       startingStack: Number(startingStack),
+      isHost: true,
     });
     navigate(`/table/${lobbyCode}`);
   }
