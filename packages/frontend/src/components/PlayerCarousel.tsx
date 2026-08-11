@@ -1,6 +1,9 @@
+import type { CSSProperties } from "react";
 import type { Player } from "../types";
 import ChipStack from "./ChipStack";
 import "./PlayerCarousel.css";
+
+const FIREWORK_SPARKS = 8;
 
 interface PlayerCarouselProps {
   players: Player[];
@@ -58,6 +61,22 @@ export default function PlayerCarousel({
       </button>
 
       <div className={cardClasses}>
+        {isWinning && (
+          <div className="player-carousel__fireworks" aria-hidden="true">
+            {Array.from({ length: FIREWORK_SPARKS }).map((_, i) => (
+              <span
+                key={i}
+                className="player-carousel__spark"
+                style={
+                  {
+                    "--angle": `${(360 / FIREWORK_SPARKS) * i}deg`,
+                    "--delay": `${(i % 4) * 70}ms`,
+                  } as CSSProperties
+                }
+              />
+            ))}
+          </div>
+        )}
         <div className="player-carousel__badges">
           {badges.map((badge) => (
             <span key={badge.label} className={`player-carousel__badge ${badge.className}`}>
