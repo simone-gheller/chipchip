@@ -52,6 +52,7 @@ export default function JoinLobby() {
     setLobbyHandoff(lobbyCode, {
       name: name.trim(),
       startingStack: Number(startingStack),
+      isHost: false,
     });
     navigate(`/table/${lobbyCode}`);
   }
