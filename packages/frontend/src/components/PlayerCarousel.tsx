@@ -47,6 +47,16 @@ export default function PlayerCarousel({
 
   return (
     <div className="player-carousel">
+      <button
+        type="button"
+        className="player-carousel__chevron player-carousel__chevron--prev"
+        onClick={onPrev}
+        disabled={players.length < 2}
+        aria-label="Giocatore precedente"
+      >
+        ‹
+      </button>
+
       <div className={cardClasses}>
         <div className="player-carousel__badges">
           {badges.map((badge) => (
@@ -56,29 +66,7 @@ export default function PlayerCarousel({
           ))}
         </div>
 
-        <div className="player-carousel__avatar-row">
-          <div className={avatarClasses}>{initials}</div>
-          <div className="player-carousel__nav">
-            <button
-              type="button"
-              className="player-carousel__chevron"
-              onClick={onPrev}
-              disabled={players.length < 2}
-              aria-label="Giocatore precedente"
-            >
-              ▲
-            </button>
-            <button
-              type="button"
-              className="player-carousel__chevron"
-              onClick={onNext}
-              disabled={players.length < 2}
-              aria-label="Giocatore successivo"
-            >
-              ▼
-            </button>
-          </div>
-        </div>
+        <div className={avatarClasses}>{initials}</div>
 
         <span className="player-carousel__name">
           {player.name}
@@ -86,6 +74,16 @@ export default function PlayerCarousel({
         </span>
         <ChipStack amount={player.stack} size="lg" />
       </div>
+
+      <button
+        type="button"
+        className="player-carousel__chevron player-carousel__chevron--next"
+        onClick={onNext}
+        disabled={players.length < 2}
+        aria-label="Giocatore successivo"
+      >
+        ›
+      </button>
     </div>
   );
 }

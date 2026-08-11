@@ -76,16 +76,30 @@ export default function Table() {
   const [viewedPlayerId, setViewedPlayerId] = useState<string | null>(null);
 
   // Ancore DOM usate per far "volare" le chips tra pot e giocatore: il pot
-  // (in alto), lo stack dell'utente (in basso) e il giocatore attualmente
-  // inquadrato nel carosello (per animare anche le puntate/vincite altrui,
-  // quando l'utente sta guardando proprio quel giocatore).
+  // (in alto) e il giocatore attualmente inquadrato nel carosello (per
+  // animare puntate/vincite quando l'utente sta guardando proprio quel
+  // giocatore, incluso se stesso).
   const screenRef = useRef<HTMLDivElement>(null);
   const potRef = useRef<HTMLDivElement>(null);
-  const myStackRef = useRef<HTMLDivElement>(null);
   const carouselRef = useRef<HTMLDivElement>(null);
+  const actionBarRef = useRef<HTMLDivElement>(null);
+
+  // La action bar è fissa sul fondo dello schermo: il contenuto sopra deve
+  // lasciarle spazio (padding-bottom) pari alla sua altezza reale, che varia
+  // (riga di rilancio aperta o no, testo di attesa, ecc.) — misurata invece
+  // di stimata, così non serve un numero magico da tenere sincronizzato.
+  useEffect(() => {
+    const bar = actionBarRef.current;
+    const screen = screenRef.current;
+    if (!bar || !screen) return;
+    const observer = new ResizeObserver(([entry]) => {
+      screen.style.setProperty("--action-bar-height", `${entry.contentRect.height}px`);
+    });
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
 
   const [flights, setFlights] = useState<Flight[]>([]);
-  const [celebrateAmount, setCelebrateAmount] = useState<number | null>(null);
 
   function addFlight(from: HTMLDivElement | null, to: HTMLDivElement | null) {
     const screen = screenRef.current;
@@ -106,14 +120,12 @@ export default function Table() {
     }, FLIGHT_DURATION_MS);
   }
 
-  // Ancora DOM dell'attore di un evento (puntata o vincita): l'utente
-  // stesso (in basso) o, se coincide, il giocatore inquadrato nel
-  // carosello. Se l'attore non è né l'uno né l'altro non c'è un punto
-  // fisso a schermo da cui far partire/arrivare l'animazione.
+  // Ancora DOM dell'attore di un evento (puntata o vincita): il giocatore
+  // attualmente inquadrato nel carosello, se coincide con l'attore. Se
+  // l'attore non è quello inquadrato non c'è un punto fisso a schermo da
+  // cui far partire/arrivare l'animazione.
   function anchorFor(playerId: string): HTMLDivElement | null {
-    if (playerId === myPeerId) return myStackRef.current;
-    if (playerId === viewedPlayerId) return carouselRef.current;
-    return null;
+    return playerId === viewedPlayerId ? carouselRef.current : null;
   }
 
   // Rileva chi ha appena vinto (fine mano, showdown o fold-out) confrontando
@@ -140,16 +152,11 @@ export default function Table() {
       });
       if (!winner) return;
 
-      const before = prev.players.find((pp) => pp.id === winner.id);
-      const amount = before ? winner.stack - before.stack : 0;
-
       setWinningPlayerId(winner.id);
       addFlight(potRef.current, anchorFor(winner.id));
-      if (winner.id === myPeerId) setCelebrateAmount(amount);
 
       const timer = setTimeout(() => {
         setWinningPlayerId(null);
-        setCelebrateAmount(null);
       }, WIN_FLASH_MS);
       return () => clearTimeout(timer);
     }
@@ -245,12 +252,10 @@ export default function Table() {
     dispatch({ type: "hand-started", dealerId, order });
   }
 
-  const myStack = state.players.find((p) => p.id === myPeerId)?.stack ?? 0;
-
   // Azioni di turno: rilancio (input + bottone) in alto, call/check sotto,
   // fold come link testuale in fondo — stesso ordine del mockup di
-  // riferimento. Usato sia nel rail affiancato al carosello (focus) sia,
-  // da solo, sotto la vista d'insieme (overview).
+  // riferimento. Vive nella action bar fissa sul fondo, uguale sia in
+  // modalità focus che overview.
   const actionsContent =
     state.phase === "hand-in-progress" ? (
       isYourTurn ? (
@@ -317,25 +322,17 @@ export default function Table() {
       </button>
 
       {viewMode === "focus" ? (
-        <div className="table-screen__mid">
-          <div className="table-screen__carousel-col" ref={carouselRef}>
-            <PlayerCarousel
-              players={viewPlayers}
-              selectedId={viewedPlayerId}
-              onPrev={() => cycleViewedPlayer(-1)}
-              onNext={() => cycleViewedPlayer(1)}
-              isWinning={viewedPlayerId === winningPlayerId}
-            />
-          </div>
-          <div className="table-screen__mid-actions">{actionsContent}</div>
+        <div className="table-screen__carousel-col" ref={carouselRef}>
+          <PlayerCarousel
+            players={viewPlayers}
+            selectedId={viewedPlayerId}
+            onPrev={() => cycleViewedPlayer(-1)}
+            onNext={() => cycleViewedPlayer(1)}
+            isWinning={viewedPlayerId === winningPlayerId}
+          />
         </div>
       ) : (
-        <>
-          <TableOverview players={viewPlayers} pot={state.pot} />
-          <div className="table-screen__mid-actions table-screen__mid-actions--standalone">
-            {actionsContent}
-          </div>
-        </>
+        <TableOverview players={viewPlayers} pot={state.pot} />
       )}
 
       {flights.length > 0 && (
@@ -386,21 +383,6 @@ export default function Table() {
         </div>
       )}
 
-      <div className="table-screen__my-stack-wrap">
-        <div
-          className={`card table-screen__my-stack${celebrateAmount !== null ? " table-screen__my-stack--winning" : ""}`}
-          ref={myStackRef}
-        >
-          <div className="table-screen__pot-label text-muted">Le tue chips</div>
-          <ChipStack amount={myStack} size="xl" />
-        </div>
-        {celebrateAmount !== null && (
-          <div className="table-screen__celebration" aria-hidden="true">
-            +{celebrateAmount}
-          </div>
-        )}
-      </div>
-
       <HandHistory
         entries={state.history.map((entry) => ({
           playerName: state.players.find((p) => p.id === entry.playerId)?.name ?? entry.playerId,
@@ -408,6 +390,10 @@ export default function Table() {
           amount: entry.amount,
         }))}
       />
+
+      <div className="card table-screen__action-bar" ref={actionBarRef}>
+        {actionsContent}
+      </div>
     </div>
   );
 }

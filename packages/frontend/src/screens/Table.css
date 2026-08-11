@@ -1,6 +1,9 @@
 .table-screen {
   position: relative;
-  padding-bottom: var(--space-6);
+  /* Spazio per non far finire l'ultimo contenuto sotto la action bar fissa
+     sul fondo — altezza reale misurata via ResizeObserver (vedi Table.tsx),
+     con un fallback ragionevole prima che la misura sia disponibile. */
+  padding-bottom: calc(var(--action-bar-height, 220px) + var(--space-4));
 }
 
 .table-screen__header {
@@ -41,38 +44,27 @@
   margin-bottom: var(--space-2);
 }
 
-/* Sezione centrale in modalità focus: carosello giocatore a sinistra,
-   rail di azioni a destra — allineato al mockup di riferimento (frecce
-   su/giù accanto all'avatar, azioni impilate verticalmente). */
-.table-screen__mid {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-
-.table-screen__carousel-col {
-  flex: 1;
-  min-width: 0;
-}
-
-.table-screen__mid-actions {
-  flex-shrink: 0;
-  width: 132px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: 100%;
-}
-
-.table-screen__mid-actions--standalone {
-  width: auto;
-  align-self: center;
-}
-
+/* Azioni di turno: sempre nella action bar fissa sul fondo (vedi
+   .table-screen__action-bar), stesso contenuto sia in focus che overview. */
 .table-screen__action-rail {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+
+/* Box fissa sul fondo dello schermo: resta visibile mentre il resto del
+   contenuto scorre sopra. Stessa larghezza/centratura di .screen. */
+.table-screen__action-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 480px;
+  box-sizing: border-box;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  padding: var(--space-4) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
+  z-index: 30;
 }
 
 .table-screen__raise-row {
@@ -132,67 +124,6 @@
 
 .table-screen__waiting {
   text-align: center;
-}
-
-.table-screen__my-stack-wrap {
-  position: relative;
-  align-self: center;
-}
-
-.table-screen__my-stack {
-  text-align: center;
-  padding: var(--space-4) var(--space-6);
-  transition: box-shadow 200ms ease;
-}
-
-.table-screen__my-stack--winning {
-  animation: my-stack-win-glow 1.6s ease-out;
-}
-
-@keyframes my-stack-win-glow {
-  0% {
-    box-shadow: 0 0 0 0 rgba(245, 180, 0, 0);
-  }
-  25% {
-    box-shadow: 0 0 26px 6px rgba(245, 180, 0, 0.35);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(245, 180, 0, 0);
-  }
-}
-
-.table-screen__celebration {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  font-size: 1.15rem;
-  font-weight: 800;
-  color: var(--color-accent);
-  text-shadow: 0 0 14px rgba(245, 180, 0, 0.6);
-  animation: celebration-rise 1.6s ease-out forwards;
-  pointer-events: none;
-  white-space: nowrap;
-}
-
-@keyframes celebration-rise {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, 10px) scale(0.8);
-  }
-  15% {
-    opacity: 1;
-    transform: translate(-50%, -6px) scale(1.08);
-  }
-  30% {
-    transform: translate(-50%, -10px) scale(1);
-  }
-  80% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -34px) scale(0.95);
-  }
 }
 
 /* Overlay per l'animazione delle chips che volano tra pot e giocatore:
