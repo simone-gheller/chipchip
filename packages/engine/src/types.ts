@@ -42,6 +42,14 @@ export interface Player {
 
 export type GamePhase = "lobby" | "hand-in-progress";
 
+/**
+ * L'app non gestisce le carte (sono fisiche, in mano ai giocatori): questa
+ * fase è dedotta automaticamente dal reducer quando un giro di puntate si
+ * chiude (tutti i giocatori attivi hanno pareggiato `currentBet` e agito),
+ * non da un evento esplicito. Vedi ARCHITECTURE.md.
+ */
+export type Street = "preflop" | "flop" | "turn" | "river" | "showdown";
+
 export interface HandHistoryEntry {
   playerId: PeerId;
   type: "check" | "call" | "raise" | "fold";
@@ -58,6 +66,9 @@ export interface GameState {
   turnPlayerId: PeerId | null;
   pot: number;
   currentBet: number;
+  street: Street;
+  /** Giocatori attivi che hanno già agito nel giro di puntate corrente, a parità di `currentBet`. Si azzera a ogni rilancio o cambio fase. */
+  actedThisRound: PeerId[];
   history: HandHistoryEntry[];
 }
 
@@ -74,6 +85,8 @@ export function createInitialState(): GameState {
     turnPlayerId: null,
     pot: 0,
     currentBet: 0,
+    street: "preflop",
+    actedThisRound: [],
     history: [],
   };
 }
